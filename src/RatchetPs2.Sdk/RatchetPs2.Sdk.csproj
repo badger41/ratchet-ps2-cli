@@ -3,6 +3,8 @@
   <Import Project="OcclusionCoveragePreview.props" />
 
   <ItemGroup>
+	<ProjectReference Include="..\RatchetPs2.Games.SM\RatchetPs2.Games.SM.csproj" />
+	<ProjectReference Include="..\RatchetPs2.Games.SAC\RatchetPs2.Games.SAC.csproj" />
     <ProjectReference Include="..\RatchetPs2.Core\RatchetPs2.Core.csproj" />
     <ProjectReference Include="..\RatchetPs2.Games.RC1\RatchetPs2.Games.RC1.csproj" />
     <ProjectReference Include="..\RatchetPs2.Games.GC\RatchetPs2.Games.GC.csproj" />

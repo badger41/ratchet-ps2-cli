@@ -1,5 +1,7 @@
 using RatchetPs2.Cli.Abstractions;
 using RatchetPs2.Cli.GameSelection;
+using RatchetPs2.Cli.Handlers;
+using RatchetPs2.Core.Games;
 using System.CommandLine;
 
 namespace RatchetPs2.Cli.Commands.Shrub;
@@ -9,6 +11,7 @@ internal static class ShrubExportGltfCommand
     public static Command Build()
     {
         var gameOption = CommonOptions.Game();
+		var modelOption = CommonOptions.ModelSelection();
         var inputOption = CommonOptions.InputFile("Path to a packed shrub class binary, such as core.bin.");
         var outputOption = CommonOptions.OutputFile("Path to write the exported .gltf file.");
         var textureDirectoryOption = new Option<DirectoryInfo?>("--texture-directory")
@@ -21,6 +24,7 @@ internal static class ShrubExportGltfCommand
             "export-gltf",
             "Export shrub geometry to a glTF model.",
             gameOption,
+			modelOption,
             inputOption,
             outputOption,
             textureDirectoryOption,
@@ -37,11 +41,25 @@ internal static class ShrubExportGltfCommand
             if (string.IsNullOrWhiteSpace(gameValue) || !GameIdParser.TryParse(gameValue, out var gameId))
             {
                 parseResult.GetResult(gameOption)?.AddError(
-                    $"Unsupported --game value '{gameValue}'. Expected {ShrubGameFormats.SupportedShrubGames} for shrub glTF export.");
+                    $"Unsupported --game value '{gameValue}'. Expected {ShrubGameFormats.SupportedShrubGames}, SM, or SAC for shrub glTF export.");
                 return;
             }
 
-            if (!ShrubGameFormats.IsSupported(gameId))
+			if (gameId == GameId.SAC && inputFile is not null && outputFile is not null)
+			{
+				SacModelExportHandler.Export(inputFile, outputFile, parseResult.GetValue(modelOption), textureDirectory, null, minify);
+				return;
+			}
+			if (parseResult.GetValue(modelOption) is not null && gameId != GameId.SAC)
+				throw new ArgumentException("--model is supported only for SAC cooked files.");
+
+			if (gameId == GameId.SM && inputFile is not null && outputFile is not null)
+			{
+				SmModelExportHandler.Export(inputFile, outputFile, textureDirectory, minify: minify);
+				return;
+			}
+
+            if (gameId is not (GameId.SM or GameId.SAC) && !ShrubGameFormats.IsSupported(gameId))
             {
                 parseResult.GetResult(gameOption)?.AddError(
                     $"Shrub glTF export currently supports only {ShrubGameFormats.SupportedShrubGames}. Received {gameId}.");

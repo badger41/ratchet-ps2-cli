@@ -5,6 +5,10 @@ using RatchetPs2.Games.DL.Level;
 using RatchetPs2.Games.GC.Builders;
 using RatchetPs2.Games.RC1.Builders;
 using RatchetPs2.Games.UYA.Builders;
+using RatchetPs2.Games.SM.Builders;
+using RatchetPs2.Games.SAC.Builders;
+using RatchetPs2.Games.SM.Wad;
+using RatchetPs2.Games.SAC.Wad;
 
 namespace RatchetPs2.Sdk;
 
@@ -16,6 +20,8 @@ public static class FrontendMapPackageBuilder
 
         return gameId switch
         {
+			GameId.SM => SmFrontendMapPackageBuilder.BuildLevelWad(levelWadBytes),
+			GameId.SAC => SacFrontendMapPackageBuilder.BuildLevelWad(levelWadBytes),
             GameId.RC1 => Rc1FrontendMapPackageBuilder.BuildLevelWad(levelWadBytes),
             GameId.GC => GcFrontendMapPackageBuilder.BuildLevelWad(levelWadBytes),
             GameId.UYA => UyaFrontendMapPackageBuilder.BuildLevelWad(levelWadBytes),
@@ -33,6 +39,8 @@ public static class FrontendMapPackageBuilder
 
         return gameId switch
         {
+			GameId.SM => SmFrontendMapPackageBuilder.BuildLevelWadPart(levelWadBytes, assetGroup),
+			GameId.SAC => SacFrontendMapPackageBuilder.BuildLevelWadPart(levelWadBytes, assetGroup),
             GameId.RC1 => Rc1FrontendMapPackageBuilder.BuildLevelWadPart(levelWadBytes, assetGroup),
             GameId.GC => GcFrontendMapPackageBuilder.BuildLevelWadPart(levelWadBytes, assetGroup),
             GameId.UYA => UyaFrontendMapPackageBuilder.BuildLevelWadPart(levelWadBytes, assetGroup),
@@ -79,6 +87,12 @@ public static class FrontendMapPackageBuilder
         ArgumentNullException.ThrowIfNull(paletteBytes);
         ArgumentNullException.ThrowIfNull(assetWadBytes);
         ArgumentNullException.ThrowIfNull(chunkWads);
+		if (gameId == GameId.SAC)
+			return PackedFilePackageBuilder.Pack(SacFrontendMapPackageBuilder.BuildFiles(
+				SacWadReader.UnpackPayload(headerBytes, assetWadBytes), assetGroup));
+		if (gameId == GameId.SM)
+			return PackedFilePackageBuilder.Pack(SmFrontendMapPackageBuilder.BuildFiles(
+				SmWadReader.UnpackPayload(headerBytes, assetWadBytes), assetGroup));
         var options = DlLevelWadRenderPackageBuildOptions.Browser with
         {
             PreserveTfragChunkNodes = assetGroup is FrontendMapAssetGroup.All

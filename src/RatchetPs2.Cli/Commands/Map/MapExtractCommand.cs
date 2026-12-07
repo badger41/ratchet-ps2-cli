@@ -10,6 +10,8 @@ internal static class MapExtractCommand
     public static Command Build()
     {
         var gameOption = CommonOptions.Game();
+		var originalLayoutOption = CommonOptions.OriginalLayout();
+		var cooperativeOption = CommonOptions.Cooperative();
         var inputOption = CommonOptions.InputFile("Path to the game ISO.");
         var levelOption = new Option<int>("--level")
         {
@@ -18,14 +20,16 @@ internal static class MapExtractCommand
         };
         var outputOption = new Option<DirectoryInfo>("--output")
         {
-            Description = "Directory to write the extracted rebuild package.",
+            Description = "Directory to write the extracted map files.",
             Required = true
         };
 
         var command = CliCommandBuilder.Create(
             "extract",
-            "Extract a map from a game ISO into a rebuild-oriented package.",
+            "Extract a map from a game ISO into a game-specific file package.",
             gameOption,
+			originalLayoutOption,
+			cooperativeOption,
             inputOption,
             levelOption,
             outputOption);
@@ -58,6 +62,24 @@ internal static class MapExtractCommand
 
             try
             {
+				var cooperative = parseResult.GetValue(cooperativeOption);
+				var originalLayout = parseResult.GetValue(originalLayoutOption);
+				if (originalLayout && gameId is not (GameId.SM or GameId.SAC))
+					throw new ArgumentException("--original-layout is supported only for SM and SAC.");
+				if (cooperative && gameId != GameId.SM)
+					throw new ArgumentException("--coop is supported only for SM.");
+				if (gameId == GameId.SAC)
+				{
+					var fileCount = MapWadHandler.ExtractSac(inputFile, level, outputDirectory, originalLayout);
+					Console.WriteLine($"Extracted SAC scene {level} to '{outputDirectory.FullName}' ({fileCount} files).");
+					return 0;
+				}
+				if (gameId == GameId.SM)
+				{
+					var fileCount = MapWadHandler.ExtractSm(inputFile, level, outputDirectory, cooperative, originalLayout);
+					Console.WriteLine($"Extracted SM level {level}{(cooperative ? " co-op" : "")} to '{outputDirectory.FullName}' ({fileCount} files, CRC verified).");
+					return 0;
+				}
                 if (gameId == GameId.RC1)
                 {
                     var summary = Rc1MapHandler.Extract(inputFile, level, outputDirectory);

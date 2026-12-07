@@ -148,7 +148,7 @@ internal static class UyaIsoPatchPlanner
             BinaryPrimitives.WriteInt32LittleEndian(levelInfo.AsSpan(sizeof(int)), targetLevelWad.Length);
             ranges.Add(Range(
                 "level-info",
-                checked(UyaLevelConstants.RetailLevelInfoTableOffset
+				checked(UyaLevelInfoReader.ReadLevelTableOffset(iso)
                     + (source.LevelIndex * UyaLevelConstants.LevelInfoSize) + 8L),
                 levelInfo,
                 iso,

@@ -4,9 +4,23 @@ namespace RatchetPs2.Cli.Abstractions;
 
 internal static class CommonOptions
 {
+	public static Option<string?> ModelSelection() => new("--model")
+	{
+		Description = "SAC cooked geometry name or hexadecimal signature. Required when the input contains multiple models."
+	};
+	public static Option<bool> Cooperative() => new("--coop")
+	{
+		Description = "Extract the SM co-op variant of the selected level."
+	};
+
+	public static Option<bool> OriginalLayout() => new("--original-layout")
+	{
+		Description = "Use SM/SAC's original extraction layout instead of the standard asset directories."
+	};
+
     public static Option<string> Game() => new("--game")
     {
-        Description = "Game id: 1, 2, 3, 4, RC1, GC, UYA, or DL",
+		Description = "Game id: 1, 2, 3, 4, 5, RC1, GC, UYA, DL, SM (RAC5), or SAC (6)",
         Required = true
     };
 

@@ -16,6 +16,10 @@ using RatchetPs2.Games.DL;
 using RatchetPs2.Games.GC;
 using RatchetPs2.Games.RC1;
 using RatchetPs2.Games.UYA;
+using RatchetPs2.Games.SM;
+using RatchetPs2.Games.SAC;
+using RatchetPs2.Cli.Commands.Disc;
+using RatchetPs2.Cli.Commands.Gim;
 using System.CommandLine;
 
 var rootCommand = new RootCommand("Cross-platform CLI for Ratchet & Clank PS2 tooling.");
@@ -25,18 +29,22 @@ var gameModules = new IGameModule[]
     new RC1GameModule(),
     new GCGameModule(),
     new UYAGameModule(),
-    new DLGameModule()
+    new DLGameModule(),
+	new SMGameModule(),
+	new SACGameModule()
 };
 
 var gameModuleResolver = new GameModuleResolver(gameModules);
 
 rootCommand.Subcommands.Add(HelloCommand.Build(gameModuleResolver));
+rootCommand.Subcommands.Add(DiscCommand.Build());
 rootCommand.Subcommands.Add(ArmorCommand.Build());
 rootCommand.Subcommands.Add(CollisionCommand.Build());
 rootCommand.Subcommands.Add(Hw3dCommand.Build());
 rootCommand.Subcommands.Add(MapCommand.Build());
 rootCommand.Subcommands.Add(MobyCommand.Build(gameModuleResolver));
 rootCommand.Subcommands.Add(PifCommand.Build());
+rootCommand.Subcommands.Add(GimCommand.Build());
 rootCommand.Subcommands.Add(ShrubCommand.Build());
 rootCommand.Subcommands.Add(SkyboxCommand.Build());
 rootCommand.Subcommands.Add(TfragCommand.Build());

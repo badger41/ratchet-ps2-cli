@@ -11,6 +11,7 @@ internal static class MapUnpackWadCommand
     public static Command Build()
     {
         var gameOption = CommonOptions.Game();
+		var originalLayoutOption = CommonOptions.OriginalLayout();
         var inputOption = CommonOptions.InputFile("Path to the raw loose level WAD.");
         var outputOption = new Option<DirectoryInfo>("--output")
         {
@@ -35,6 +36,7 @@ internal static class MapUnpackWadCommand
             "unpack-wad",
             "Unpack a raw loose level WAD into files or an IndexedDB-friendly packed index.",
             gameOption,
+			originalLayoutOption,
             inputOption,
             outputOption,
             formatOption,
@@ -88,7 +90,7 @@ internal static class MapUnpackWadCommand
             try
             {
                 var bytes = File.ReadAllBytes(inputFile.FullName);
-                var files = MapWadHandler.BuildFiles(bytes, gameId, render, missions);
+				var files = MapWadHandler.BuildFiles(bytes, gameId, render, missions, parseResult.GetValue(originalLayoutOption));
                 if (normalizedFormat == "indexed")
                 {
                     PackedFilePackageWriter.WriteIndexed(PackedFilePackageBuilder.Pack(files), outputDirectory);

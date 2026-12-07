@@ -1,5 +1,7 @@
 using RatchetPs2.Cli.Abstractions;
 using RatchetPs2.Cli.GameSelection;
+using RatchetPs2.Cli.Handlers;
+using RatchetPs2.Core.Games;
 using System.CommandLine;
 
 namespace RatchetPs2.Cli.Commands.Skybox;
@@ -9,6 +11,7 @@ internal static class SkyboxExportGltfCommand
     public static Command Build()
     {
         var gameOption = CommonOptions.Game();
+		var modelOption = CommonOptions.ModelSelection();
         var inputOption = CommonOptions.InputFile("Path to the sky.bin binary.");
         var outputOption = CommonOptions.OutputFile("Path to write the exported .gltf file.");
         var minifyOption = CommonOptions.MinifyGltf();
@@ -17,6 +20,7 @@ internal static class SkyboxExportGltfCommand
             "export-gltf",
             "Export skybox geometry to a glTF model.",
             gameOption,
+			modelOption,
             inputOption,
             outputOption,
             minifyOption);
@@ -31,11 +35,25 @@ internal static class SkyboxExportGltfCommand
             if (string.IsNullOrWhiteSpace(gameValue) || !GameIdParser.TryParse(gameValue, out var gameId))
             {
                 parseResult.GetResult(gameOption)?.AddError(
-                    $"Unsupported --game value '{gameValue}'. Expected {SkyboxGameFormats.SupportedSkyboxGames} for skybox glTF export.");
+                    $"Unsupported --game value '{gameValue}'. Expected {SkyboxGameFormats.SupportedSkyboxGames}, SM, or SAC for skybox glTF export.");
                 return;
             }
 
-            if (!SkyboxGameFormats.IsSupported(gameId))
+			if (gameId == GameId.SAC && inputFile is not null && outputFile is not null)
+			{
+				SacModelExportHandler.Export(inputFile, outputFile, parseResult.GetValue(modelOption), null, null, minify);
+				return;
+			}
+			if (parseResult.GetValue(modelOption) is not null && gameId != GameId.SAC)
+				throw new ArgumentException("--model is supported only for SAC cooked files.");
+
+			if (gameId == GameId.SM && inputFile is not null && outputFile is not null)
+			{
+				SmModelExportHandler.Export(inputFile, outputFile, null, minify: minify);
+				return;
+			}
+
+            if (gameId is not (GameId.SM or GameId.SAC) && !SkyboxGameFormats.IsSupported(gameId))
             {
                 parseResult.GetResult(gameOption)?.AddError(
                     $"Skybox glTF export currently supports only {SkyboxGameFormats.SupportedSkyboxGames}. Received {gameId}.");

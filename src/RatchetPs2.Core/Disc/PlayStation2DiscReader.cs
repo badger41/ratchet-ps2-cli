@@ -18,9 +18,13 @@ public static partial class PlayStation2DiscReader
         var serial = ParseValue(configuration, BootPattern(), "BOOT2 serial").Replace('_', '-').Replace(".", "");
         var revision = ParseValue(configuration, VersionPattern(), "VER");
         var videoMode = ParseValue(configuration, VideoModePattern(), "VMODE");
-        var region = videoMode.Equals("NTSC", StringComparison.OrdinalIgnoreCase)
-            ? "NTSC-U"
-            : videoMode.ToUpperInvariant();
+		var region = serial[..4].ToUpperInvariant() switch
+		{
+			"SCUS" or "SLUS" => "NTSC-U",
+			"SCES" or "SLES" or "SCED" => "PAL",
+			"SCPS" or "SLPS" or "SLPM" or "SCAJ" or "SLAJ" or "SCKA" or "SLKA" => "NTSC-J",
+			_ => videoMode.ToUpperInvariant()
+		};
         return new(region, revision, serial);
     }
 

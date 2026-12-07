@@ -1,5 +1,6 @@
 using RatchetPs2.Cli.Abstractions;
 using RatchetPs2.Cli.GameSelection;
+using RatchetPs2.Cli.Handlers;
 using RatchetPs2.Core.Games;
 using RatchetPs2.Core.Moby;
 using RatchetPs2.Games.DL.Moby;
@@ -12,11 +13,12 @@ internal static class MobyExportGltfCommand
     public static Command Build(GameModuleResolver gameModuleResolver)
     {
         var gameOption = CommonOptions.Game();
+		var modelOption = CommonOptions.ModelSelection();
         var inputOption = CommonOptions.InputFile("Path to the source moby model binary.");
         var outputOption = CommonOptions.OutputFile("Path to write the exported .gltf file.");
         var lodOption = new Option<int?>("--lod")
         {
-            Description = "Moby LOD to export. Use 0 for LOD0 only; omit to export all mesh groups."
+            Description = "Moby LOD to export. Use 0 for LOD0 only; omit to export all mesh groups. SM accepts its native LOD indices and defaults to its most detailed LOD."
         };
         var textureDirectoryOption = new Option<DirectoryInfo?>("--texture-directory")
         {
@@ -44,6 +46,7 @@ internal static class MobyExportGltfCommand
             "export-gltf",
             "Export a moby model to glTF geometry and supported animations.",
             gameOption,
+			modelOption,
             inputOption,
             outputOption,
             lodOption,
@@ -68,14 +71,32 @@ internal static class MobyExportGltfCommand
             if (string.IsNullOrWhiteSpace(gameValue) || !GameIdParser.TryParse(gameValue, out var gameId))
             {
                 parseResult.GetResult(gameOption)?.AddError(
-                    $"Unsupported --game value '{gameValue}'. Expected RC1, UYA, or DL for glTF export.");
+                    $"Unsupported --game value '{gameValue}'. Expected RC1, UYA, DL, SM, or SAC for glTF export.");
                 return;
             }
 
-            if (gameId is not (GameId.RC1 or GameId.UYA or GameId.DL))
+			if (gameId == GameId.SAC && inputFile is not null && outputFile is not null)
+			{
+				if (debugUvColors || !string.IsNullOrWhiteSpace(meshTextureOverridesValue) || lowLodTextureModeValue != "rolling")
+					throw new ArgumentException("SAC exports do not support moby UV-debug or texture override options.");
+				SacModelExportHandler.Export(inputFile, outputFile, parseResult.GetValue(modelOption), textureDirectory, lodIndex, false);
+				return;
+			}
+			if (parseResult.GetValue(modelOption) is not null && gameId != GameId.SAC)
+				throw new ArgumentException("--model is supported only for SAC cooked files.");
+
+			if (gameId == GameId.SM && inputFile is not null && outputFile is not null)
+			{
+				if (debugUvColors || !string.IsNullOrWhiteSpace(meshTextureOverridesValue) || lowLodTextureModeValue != "rolling")
+					throw new ArgumentException("SM exports do not support moby UV-debug or texture override options.");
+				SmModelExportHandler.Export(inputFile, outputFile, textureDirectory, lodIndex);
+				return;
+			}
+
+            if (gameId is not (GameId.RC1 or GameId.UYA or GameId.DL or GameId.SM or GameId.SAC))
             {
                 parseResult.GetResult(gameOption)?.AddError(
-                    $"Moby glTF export currently supports RC1, UYA, and DL. Received {gameId}.");
+                    $"Moby glTF export currently supports RC1, UYA, DL, SM, and SAC. Received {gameId}.");
                 return;
             }
 

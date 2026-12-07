@@ -1,9 +1,34 @@
 using System.Buffers.Binary;
+using RatchetPs2.Core.Textures.Png;
 
 namespace RatchetPs2.Core.Textures.Pif;
 
 public static class PifWriter
 {
+	public static PifTextureData CreateIndexed8(Rgba32Image image)
+	{
+		ArgumentNullException.ThrowIfNull(image);
+		ValidateDimensions(image.Width, image.Height);
+		if (image.PixelData.Length != checked(image.Width * image.Height * 4)) throw new InvalidDataException("RGBA image size differs from its dimensions.");
+		var palette = new byte[0x400];
+		var pixels = new byte[image.Width * image.Height];
+		var colors = new Dictionary<int, byte>();
+		for (var i = 0; i < pixels.Length; i++)
+		{
+			var color = BinaryPrimitives.ReadInt32LittleEndian(image.PixelData.AsSpan(i * 4));
+			if (!colors.TryGetValue(color, out var index))
+			{
+				if (colors.Count == 256) throw new NotSupportedException("Texture has more than 256 colors; use a PNG export.");
+				index = (byte)colors.Count;
+				colors.Add(color, index);
+				image.PixelData.AsSpan(i * 4, 4).CopyTo(palette.AsSpan(index * 4));
+				palette[index * 4 + 3] = (byte)((image.PixelData[i * 4 + 3] + 1) / 2);
+			}
+			pixels[i] = TextureConverter.DecodePaletteIndex(index);
+		}
+		return CreateIndexed8(image.Width, image.Height, palette, pixels);
+	}
+
     public static PifTextureData CreateIndexed8(
         int width,
         int height,

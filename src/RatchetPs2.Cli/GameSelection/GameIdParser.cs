@@ -24,6 +24,15 @@ internal static class GameIdParser
             case "DL":
                 gameId = GameId.DL;
                 return true;
+			case "SAC":
+			case "6":
+				gameId = GameId.SAC;
+				return true;
+			case "5":
+			case "SM":
+			case "RAC5":
+				gameId = GameId.SM;
+				return true;
             default:
                 gameId = default;
                 return false;

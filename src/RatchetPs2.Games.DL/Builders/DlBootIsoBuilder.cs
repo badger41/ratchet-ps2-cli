@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 using RatchetPs2.Core.Disc;
-using RatchetPs2.Games.DL.Executables;
+using RatchetPs2.Games.DL.Disc;
 
 namespace RatchetPs2.Games.DL.Builders;
 
@@ -17,12 +17,10 @@ public static class DlBootIsoBuilder
             !destination.CanRead || !destination.CanWrite || !destination.CanSeek)
             throw new ArgumentException("Distinct readable/seekable input and readable/writable/seekable output streams are required.");
         ValidateElf(bootElf);
-        var metadata = PlayStation2DiscReader.Read(source);
-        if (metadata.Serial != "SCUS-97465" || metadata.Revision != "1.00")
-            throw new NotSupportedException("Boot ISO builds currently support Deadlocked SCUS-97465 revision 1.00.");
+		var bootFileName = DlDiscImageInspector.ReadBootFileName(source);
         if (source.Length % SectorSize != 0)
             throw new InvalidDataException("Source ISO must contain complete sectors.");
-        var entry = Iso9660RootReader.FindFile(source, DlExecutableReader.BootFileName);
+		var entry = Iso9660RootReader.FindFile(source, bootFileName);
         if ((long)entry.Sector * SectorSize + entry.Length > source.Length)
             throw new InvalidDataException("Source boot extent is outside the ISO.");
         var descriptorOffsets = FindVolumeDescriptors(source);
@@ -41,7 +39,7 @@ public static class DlBootIsoBuilder
         foreach (var offset in descriptorOffsets) WriteBothEndian(destination, offset + 80, outputSectors);
         destination.Flush();
 
-        var installed = Iso9660RootReader.ReadFile(destination, DlExecutableReader.BootFileName);
+		var installed = Iso9660RootReader.ReadFile(destination, bootFileName);
         if (!bootElf.SequenceEqual(installed))
             throw new IOException("Installed boot ELF failed byte-for-byte verification.");
     }

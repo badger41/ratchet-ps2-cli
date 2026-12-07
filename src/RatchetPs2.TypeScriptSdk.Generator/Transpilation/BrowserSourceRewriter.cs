@@ -117,12 +117,15 @@ internal sealed class BrowserSourceRewriter(SemanticModel model, HashSet<Microso
             .FirstOrDefault(value => value.AttributeClass?.ToDisplayString() == "System.Text.RegularExpressions.GeneratedRegexAttribute");
         if (attribute is null) return base.VisitMethodDeclaration(node);
         var pattern = (string)attribute.ConstructorArguments[0].Value!;
+		var options = attribute.ConstructorArguments.Length > 1 && attribute.ConstructorArguments[1].Value is int value
+			? value : 0;
         var result = (MethodDeclarationSyntax)base.VisitMethodDeclaration(node)!;
         return result.WithAttributeLists(default)
             .WithModifiers(SyntaxFactory.TokenList(result.Modifiers.Where(token => !token.IsKind(SyntaxKind.PartialKeyword))))
             .WithBody(null)
             .WithExpressionBody(SyntaxFactory.ArrowExpressionClause(SyntaxFactory.ParseExpression(
-                "new global::System.Text.RegularExpressions.Regex(" + SymbolDisplay.FormatLiteral(pattern, true) + ")")))
+				"new global::System.Text.RegularExpressions.Regex(" + SymbolDisplay.FormatLiteral(pattern, true)
+				+ ", (global::System.Text.RegularExpressions.RegexOptions)" + options + ")")))
             .WithSemicolonToken(SyntaxFactory.Token(SyntaxKind.SemicolonToken)).WithTriviaFrom(node);
     }
 

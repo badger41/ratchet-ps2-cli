@@ -522,7 +522,7 @@ namespace RatchetPs2.JavaScript
             var bytes = copy.ToArray();
             var entries = new System.Collections.Generic.List<ZipArchiveEntry>();
             foreach (var name in BrowserCompression.ZipNames(bytes))
-                entries.Add(new ZipArchiveEntry(name, BrowserCompression.ZipEntry(bytes, name)));
+                entries.Add(new ZipArchiveEntry(name, BrowserCompression.ZipEntry(bytes, name), bytes));
             Entries = entries;
         }
 
@@ -530,10 +530,11 @@ namespace RatchetPs2.JavaScript
         public void Dispose() => input.Dispose();
     }
 
-    public sealed class ZipArchiveEntry(string fullName, byte[] data)
+    public sealed class ZipArchiveEntry(string fullName, byte[] data, byte[] archive)
     {
         public string FullName { get; } = fullName;
         public long Length => BrowserCompression.Length(data);
+		public uint Crc32 => BrowserCompression.ZipCrc32(archive, FullName);
         public System.IO.Stream Open() => new System.IO.MemoryStream(data, false);
     }
 
@@ -550,6 +551,9 @@ namespace RatchetPs2.JavaScript
 
         [Transpose.Template("Browser.BrowserCompression.ZipEntry({bytes}, {name})")]
         public static extern byte[] ZipEntry(byte[] bytes, string name);
+
+		[Transpose.Template("Browser.BrowserCompression.ZipCrc32({bytes}, {name})")]
+		public static extern uint ZipCrc32(byte[] bytes, string name);
 
         [Transpose.Template("Browser.BrowserCompression.Length({bytes})")]
         public static extern long Length(byte[] bytes);
@@ -1537,6 +1541,39 @@ namespace System.Numerics
             value.M12, value.M22, value.M32, value.M42,
             value.M13, value.M23, value.M33, value.M43,
             value.M14, value.M24, value.M34, value.M44);
+
+		public static bool Decompose(Matrix4x4 value, out Vector3 scale, out Quaternion rotation, out Vector3 translation)
+		{
+			translation = new(value.M41, value.M42, value.M43);
+			Vector3[] basis = [new(value.M11, value.M12, value.M13), new(value.M21, value.M22, value.M23), new(value.M31, value.M32, value.M33)];
+			float[] sizes = [basis[0].Length(), basis[1].Length(), basis[2].Length()];
+			Vector3[] canonical = [new(1, 0, 0), new(0, 1, 0), new(0, 0, 1)];
+			var a = sizes[0] >= sizes[1] && sizes[0] >= sizes[2] ? 0 : sizes[1] >= sizes[2] ? 1 : 2;
+			var b = a == 0 ? sizes[1] >= sizes[2] ? 1 : 2 : a == 1 ? sizes[0] >= sizes[2] ? 0 : 2 : sizes[0] >= sizes[1] ? 0 : 1;
+			var c = 3 - a - b;
+			if (sizes[a] < 0.0001f) basis[a] = canonical[a];
+			basis[a] = Vector3.Normalize(basis[a]);
+			if (sizes[b] < 0.0001f)
+			{
+				var x = MathF.Abs(basis[a].X); var y = MathF.Abs(basis[a].Y); var z = MathF.Abs(basis[a].Z);
+				var axis = x <= y && x <= z ? 0 : y <= z ? 1 : 2;
+				basis[b] = Vector3.Cross(basis[a], canonical[axis]);
+			}
+			basis[b] = Vector3.Normalize(basis[b]);
+			if (sizes[c] < 0.0001f) basis[c] = Vector3.Cross(basis[a], basis[b]);
+			basis[c] = Vector3.Normalize(basis[c]);
+			var determinant = Vector3.Dot(basis[0], Vector3.Cross(basis[1], basis[2]));
+			if (determinant < 0) { sizes[a] = -sizes[a]; basis[a] = -basis[a]; determinant = -determinant; }
+			scale = new(sizes[0], sizes[1], sizes[2]);
+			if (!float.IsFinite(determinant) || (determinant - 1) * (determinant - 1) > 0.0001f)
+			{
+				rotation = Quaternion.Identity; return false;
+			}
+			rotation = Quaternion.CreateFromRotationMatrix(new(
+				basis[0].X, basis[0].Y, basis[0].Z, 0, basis[1].X, basis[1].Y, basis[1].Z, 0,
+				basis[2].X, basis[2].Y, basis[2].Z, 0, 0, 0, 0, 1));
+			return true;
+		}
 
         public static bool Invert(Matrix4x4 value, out Matrix4x4 result)
         {

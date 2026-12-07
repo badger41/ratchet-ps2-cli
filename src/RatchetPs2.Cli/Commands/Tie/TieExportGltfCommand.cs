@@ -1,5 +1,6 @@
 using RatchetPs2.Cli.Abstractions;
 using RatchetPs2.Cli.GameSelection;
+using RatchetPs2.Cli.Handlers;
 using RatchetPs2.Core.Games;
 using RatchetPs2.Core.Gltf;
 using RatchetPs2.Core.Ties;
@@ -12,6 +13,7 @@ internal static class TieExportGltfCommand
     public static Command Build()
     {
         var gameOption = CommonOptions.Game();
+		var modelOption = CommonOptions.ModelSelection();
         var inputOption = CommonOptions.InputFile("Path to the tie.bin class binary.");
         var outputOption = CommonOptions.OutputFile("Path to write the exported .gltf file.");
         var lodOption = new Option<int>("--lod")
@@ -28,6 +30,7 @@ internal static class TieExportGltfCommand
             "export-gltf",
             "Export tie geometry to a glTF model.",
             gameOption,
+			modelOption,
             inputOption,
             outputOption,
             lodOption,
@@ -46,7 +49,7 @@ internal static class TieExportGltfCommand
             if (string.IsNullOrWhiteSpace(gameValue) || !GameIdParser.TryParse(gameValue, out var gameId))
             {
                 parseResult.GetResult(gameOption)?.AddError(
-                    $"Unsupported --game value '{gameValue}'. Expected {TieGameFormats.SupportedTieGames} for tie glTF export.");
+                    $"Unsupported --game value '{gameValue}'. Expected {TieGameFormats.SupportedTieGames}, SM, or SAC for tie glTF export.");
                 return;
             }
 
@@ -61,6 +64,20 @@ internal static class TieExportGltfCommand
                 parseResult.GetResult(outputOption)?.AddError("Missing required --output option.");
                 return;
             }
+
+			if (gameId == GameId.SAC)
+			{
+				SacModelExportHandler.Export(inputFile, outputFile, parseResult.GetValue(modelOption), textureDirectory, lodIndex, minify);
+				return;
+			}
+			if (parseResult.GetValue(modelOption) is not null && gameId != GameId.SAC)
+				throw new ArgumentException("--model is supported only for SAC cooked files.");
+
+			if (gameId == GameId.SM)
+			{
+				SmModelExportHandler.Export(inputFile, outputFile, textureDirectory, lodIndex, minify);
+				return;
+			}
 
             if (lodIndex is < 0 or > 2)
             {

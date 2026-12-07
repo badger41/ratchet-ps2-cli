@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using RatchetPs2.Core.IO;
 
 namespace RatchetPs2.Games.DL.Level;
@@ -32,7 +33,7 @@ public static class DlLevelInfoReader
             throw new ArgumentOutOfRangeException(nameof(levelIndex));
         }
 
-        var tableOffset = DlLevelConstants.RetailLevelInfoTableOffset;
+		var tableOffset = ReadLevelTableOffset(isoStream);
         var entryOffset = checked(tableOffset + (levelIndex * DlLevelConstants.LevelInfoSize));
         if (entryOffset + DlLevelConstants.LevelInfoSize > isoStream.Length)
         {
@@ -47,6 +48,29 @@ public static class DlLevelInfoReader
             new DlFileBlock(isoStream.ReadInt32LittleEndian(), isoStream.ReadInt32LittleEndian()),
             new DlFileBlock(isoStream.ReadInt32LittleEndian(), isoStream.ReadInt32LittleEndian()));
     }
+
+	private static long ReadLevelTableOffset(Stream source)
+	{
+		// The eight global WAD headers precede levelinfo. Japanese releases have
+		// two extra armor entries, so their level table is 0x20 bytes later.
+		var offset = (long)DlLevelConstants.BootWadInfoSector * DlLevelConstants.SectorSize;
+		int[] sizes = [0x648, 0x50, 0x2a8, 0x68, 0x228, 0xa870, 0xf88, 0x68];
+		Span<byte> sizeBytes = stackalloc byte[4];
+		for (var index = 0; index < sizes.Length; index++)
+		{
+			if (offset + 4 > source.Length)
+				throw new InvalidDataException("DL global WAD header chain is truncated.");
+			source.Position = offset;
+			source.ReadExactly(sizeBytes);
+			var size = BinaryPrimitives.ReadInt32LittleEndian(sizeBytes);
+			if (size != sizes[index] && !(index == 4 && size == 0x248))
+				throw new InvalidDataException($"Unsupported DL global WAD header {index} size 0x{size:x}.");
+			offset += size;
+		}
+		if (offset + DlLevelConstants.LevelInfoCount * DlLevelConstants.LevelInfoSize > source.Length)
+			throw new InvalidDataException("DL level table is truncated.");
+		return offset;
+	}
 
     public static byte[] ReadSectorBlock(Stream isoStream, DlFileBlock block)
     {

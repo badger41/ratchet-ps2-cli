@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using RatchetPs2.Games.DL.Builders;
 using RatchetPs2.Core.Executables;
 using RatchetPs2.Core.Wad;
 using RatchetPs2.Games.DL.Level;
@@ -9,12 +11,21 @@ public static class DlElfBuilder
 {
     public static byte[] BuildBoot(ReadOnlySpan<byte> packedBoot)
     {
-        if (packedBoot.Length < 52 || packedBoot[0] != 0x7f || !packedBoot.Slice(1, 3).SequenceEqual("ELF"u8))
-            throw new InvalidDataException("The boot executable is not an ELF file.");
-        var wadOffset = packedBoot.IndexOf("WAD"u8);
+		DlBootIsoBuilder.ValidateElf(packedBoot);
+		// Japanese retail and debug/prototype boots are already linked at their
+		// runtime addresses. Preserve their sections and debug symbols verbatim.
+		// The packed retail loader runs at 0x800000 instead.
+		var programOffset = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(packedBoot[28..]));
+		var programCount = BinaryPrimitives.ReadUInt16LittleEndian(packedBoot[44..]);
+		if (programCount != 1 || BinaryPrimitives.ReadUInt32LittleEndian(packedBoot[(programOffset + 8)..]) != 0x800000)
+			return packedBoot.ToArray();
+		var payloadOffset = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(packedBoot[(programOffset + 4)..]));
+		var payloadSize = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(packedBoot[(programOffset + 16)..]));
+		var payload = packedBoot.Slice(payloadOffset, payloadSize);
+		var wadOffset = payload.IndexOf("WAD"u8);
         if (wadOffset < 0)
             throw new InvalidDataException("The boot ELF has no packed executable WAD.");
-        return BuildRecords(WadCompression.Decompress(packedBoot[wadOffset..]), boot: true);
+		return BuildRecords(WadCompression.Decompress(payload[wadOffset..]), boot: true);
     }
 
     public static byte[] BuildOverlay(ReadOnlySpan<byte> records) => BuildRecords(records, boot: false);

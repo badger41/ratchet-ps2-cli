@@ -1,5 +1,7 @@
 using RatchetPs2.Cli.Abstractions;
 using RatchetPs2.Cli.GameSelection;
+using RatchetPs2.Cli.Handlers;
+using RatchetPs2.Core.Games;
 using RatchetPs2.Core.Gltf;
 using RatchetPs2.Core.Tfrags;
 using System.CommandLine;
@@ -11,6 +13,7 @@ internal static class TfragExportGltfCommand
     public static Command Build()
     {
         var gameOption = CommonOptions.Game();
+		var modelOption = CommonOptions.ModelSelection();
         var inputOption = CommonOptions.InputFile("Path to a tfrag.bin binary.");
         var outputOption = CommonOptions.OutputFile("Path to write the exported .gltf file.");
         var textureDirectoryOption = new Option<DirectoryInfo?>("--texture-directory")
@@ -23,6 +26,7 @@ internal static class TfragExportGltfCommand
             "export-gltf",
             "Export tfrag terrain geometry to a glTF model grouped by chunk and LOD.",
             gameOption,
+			modelOption,
             inputOption,
             outputOption,
             textureDirectoryOption,
@@ -39,11 +43,25 @@ internal static class TfragExportGltfCommand
             if (string.IsNullOrWhiteSpace(gameValue) || !GameIdParser.TryParse(gameValue, out var gameId))
             {
                 parseResult.GetResult(gameOption)?.AddError(
-                    $"Unsupported --game value '{gameValue}'. Expected {TfragGameFormats.SupportedTfragGames} for tfrag glTF export.");
+                    $"Unsupported --game value '{gameValue}'. Expected {TfragGameFormats.SupportedTfragGames}, SM, or SAC for tfrag glTF export.");
                 return;
             }
 
-            if (!TfragGameFormats.IsSupported(gameId))
+			if (gameId == GameId.SAC && inputFile is not null && outputFile is not null)
+			{
+				SacModelExportHandler.Export(inputFile, outputFile, parseResult.GetValue(modelOption), textureDirectory, null, minify);
+				return;
+			}
+			if (parseResult.GetValue(modelOption) is not null && gameId != GameId.SAC)
+				throw new ArgumentException("--model is supported only for SAC cooked files.");
+
+			if (gameId == GameId.SM && inputFile is not null && outputFile is not null)
+			{
+				SmModelExportHandler.Export(inputFile, outputFile, textureDirectory, minify: minify);
+				return;
+			}
+
+            if (gameId is not (GameId.SM or GameId.SAC) && !TfragGameFormats.IsSupported(gameId))
             {
                 parseResult.GetResult(gameOption)?.AddError(
                     $"Tfrag glTF export currently supports only {TfragGameFormats.SupportedTfragGames}. Received {gameId}.");

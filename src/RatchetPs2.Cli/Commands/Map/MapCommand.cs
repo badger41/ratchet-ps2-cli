@@ -10,6 +10,7 @@ internal static class MapCommand
         return CliCommandBuilder.Create(
             "map",
             "Work with full map extraction packages.",
+			MapListCommand.Build(),
             MapExtractCommand.Build(),
             MapExportExecutablesCommand.Build(),
             MapBuildBootCommand.Build(),

@@ -92,7 +92,7 @@ internal static class UyaIsoReplacementBuilder
 
     private static void WriteLevelInfo(Stream destination, int levelIndex, IsoReplacementPlan replacement)
     {
-        destination.Position = checked(UyaLevelConstants.RetailLevelInfoTableOffset
+		destination.Position = checked(UyaLevelInfoReader.ReadLevelTableOffset(destination)
             + (levelIndex * UyaLevelConstants.LevelInfoSize) + 8);
         Span<byte> entry = stackalloc byte[8];
         BinaryPrimitives.WriteInt32LittleEndian(entry, replacement.HeaderSector);

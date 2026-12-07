@@ -27,7 +27,7 @@ public static class UyaLevelInfoReader
             throw new ArgumentOutOfRangeException(nameof(levelIndex));
         }
 
-        var entryOffset = checked(UyaLevelConstants.RetailLevelInfoTableOffset + (levelIndex * UyaLevelConstants.LevelInfoSize));
+		var entryOffset = checked(ReadLevelTableOffset(isoStream) + (levelIndex * UyaLevelConstants.LevelInfoSize));
         if (entryOffset + UyaLevelConstants.LevelInfoSize > isoStream.Length)
         {
             throw new InvalidDataException(
@@ -41,6 +41,28 @@ public static class UyaLevelInfoReader
             new UyaFileBlock(isoStream.ReadInt32LittleEndian(), isoStream.ReadInt32LittleEndian()),
             new UyaFileBlock(isoStream.ReadInt32LittleEndian(), isoStream.ReadInt32LittleEndian()));
     }
+
+	internal static long ReadLevelTableOffset(Stream source)
+	{
+		ValidateIsoStream(source);
+		// Eight global WAD headers precede levelinfo; the Japanese armor header
+		// has an extra entry, moving the table by 0x10 bytes.
+		var offset = 1001L * UyaLevelConstants.SectorSize;
+		int[] sizes = [0x648, 0x48, 0xbf0, 0xc30, 0x398, 0x2340, 0x3c8, 0x2ab0];
+		for (var index = 0; index < sizes.Length; index++)
+		{
+			if (offset + sizeof(int) > source.Length)
+				throw new InvalidDataException("UYA global WAD header chain is truncated.");
+			source.Position = offset;
+			var size = source.ReadInt32LittleEndian();
+			if (size != sizes[index] && !(index == 2 && size == 0xc00))
+				throw new InvalidDataException($"Unsupported UYA global WAD header {index} size 0x{size:x}.");
+			offset += size;
+		}
+		if (offset + UyaLevelConstants.LevelInfoCount * UyaLevelConstants.LevelInfoSize > source.Length)
+			throw new InvalidDataException("UYA level table is truncated.");
+		return offset;
+	}
 
     public static byte[] ReadSectorBlock(Stream isoStream, UyaFileBlock block)
     {

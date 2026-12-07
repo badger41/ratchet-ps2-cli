@@ -15,14 +15,21 @@ internal static class GcDiscImageInspector
         3_828_350_976,
         "3cbbb5127ee8a0be93ef0876f7781ee8");
 
-    public static DiscImageInfo Inspect(Stream source)
-    {
-        var metadata = PlayStation2DiscReader.Read(source);
-        return new(
-            metadata.Serial.Equals(SupportedSerial, StringComparison.OrdinalIgnoreCase) ? GameId.GC : null,
-            metadata.Region,
-            metadata.Revision,
-            metadata.Serial,
-            source.Length);
-    }
+	public static DiscImageInfo Inspect(Stream source)
+	{
+		var metadata = PlayStation2DiscReader.Read(source);
+		var region = metadata.Serial.ToUpperInvariant() switch
+		{
+			"SCUS-97268" or "SCUS-97513" or "SCUS-97322" or "SCUS-97323" or "SCUS-97381" => "NTSC-U",
+			"SCES-51607" or "SCED-51878" => "PAL",
+			"SCPS-15056" or "SCPS-19302" or "SCPS-19317" or "SCAJ-20052" or "SCKA-20011" or "SCKA-20046" => "NTSC-J",
+			_ => null
+		};
+		return new(
+			region is not null ? GameId.GC : null,
+			region ?? metadata.Region,
+			metadata.Revision,
+			metadata.Serial,
+			source.Length);
+	}
 }

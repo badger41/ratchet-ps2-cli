@@ -1,5 +1,8 @@
 using RatchetPs2.Cli.Abstractions;
 using RatchetPs2.Cli.Handlers;
+using RatchetPs2.Core.Games;
+using RatchetPs2.Games.SM.Level;
+using RatchetPs2.Games.SAC.Level;
 using System.CommandLine;
 
 namespace RatchetPs2.Cli.Commands.Map;
@@ -9,6 +12,7 @@ internal static class MapExtractWadCommand
     public static Command Build()
     {
         var gameOption = CommonOptions.Game();
+		var cooperativeOption = CommonOptions.Cooperative();
         var inputOption = CommonOptions.InputFile("Path to the game ISO.");
         var levelOption = new Option<int>("--level")
         {
@@ -21,6 +25,7 @@ internal static class MapExtractWadCommand
             "extract-wad",
             "Extract a self-contained primary level WAD from a game ISO.",
             gameOption,
+			cooperativeOption,
             inputOption,
             levelOption,
             outputOption);
@@ -53,6 +58,18 @@ internal static class MapExtractWadCommand
 
             try
             {
+				var cooperative = parseResult.GetValue(cooperativeOption);
+				if (cooperative && gameId != GameId.SM)
+					throw new ArgumentException("--coop is supported only for SM.");
+				if (gameId is GameId.SM or GameId.SAC)
+				{
+					using var iso = inputFile.OpenRead();
+					var bytes = gameId == GameId.SAC ? SacLevelArchiveReader.ExtractPrimary(iso, level) : SmLevelArchiveReader.ExtractPrimary(iso, level, cooperative);
+					outputFile.Directory?.Create();
+					File.WriteAllBytes(outputFile.FullName, bytes);
+					Console.WriteLine($"Extracted {gameId} level {level}{(cooperative ? " co-op" : "")} WAD to '{outputFile.FullName}' ({bytes.Length} bytes).");
+					return 0;
+				}
                 outputFile.Directory?.Create();
                 using var isoStream = inputFile.OpenRead();
                 var wad = MapWadExtractionHandler.Extract(isoStream, gameId, level);

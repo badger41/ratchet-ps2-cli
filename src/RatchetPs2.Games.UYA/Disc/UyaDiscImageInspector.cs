@@ -15,14 +15,21 @@ internal static class UyaDiscImageInspector
         4_379_377_664,
         "ba9f2b38c7346e7b6e5b8e87717d5893");
 
-    public static DiscImageInfo Inspect(Stream source)
-    {
-        var metadata = PlayStation2DiscReader.Read(source);
-        return new(
-            metadata.Serial.Equals(SupportedSerial, StringComparison.OrdinalIgnoreCase) ? GameId.UYA : null,
-            metadata.Region,
-            metadata.Revision,
-            metadata.Serial,
-            source.Length);
-    }
+	public static DiscImageInfo Inspect(Stream source)
+	{
+		var metadata = PlayStation2DiscReader.Read(source);
+		var region = metadata.Serial.ToUpperInvariant() switch
+		{
+			"SCUS-97353" or "SCUS-97518" or "SCUS-97411" or "SCUS-97413" => "NTSC-U",
+			"SCES-52456" or "TCES-52456" or "SCED-52847" => "PAL",
+			"SCPS-15084" or "SCPS-19309" or "SCAJ-20109" or "SCKA-20037" or "PAPX-90520" or "PCPX-96653" => "NTSC-J",
+			_ => null
+		};
+		return new(
+			region is not null ? GameId.UYA : null,
+			region ?? metadata.Region,
+			metadata.Revision,
+			metadata.Serial,
+			source.Length);
+	}
 }

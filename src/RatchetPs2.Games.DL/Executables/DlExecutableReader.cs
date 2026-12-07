@@ -1,24 +1,23 @@
 using RatchetPs2.Core.Disc;
+using RatchetPs2.Games.DL.Disc;
 using RatchetPs2.Games.DL.Level;
 
 namespace RatchetPs2.Games.DL.Executables;
 
 public static class DlExecutableReader
 {
+	// Retained for callers using the original US reference image.
     public const string BootFileName = "SCUS_974.65";
 
     public static byte[] ReadBootElf(Stream isoStream)
     {
-        ValidateProfile(isoStream);
-        return DlElfBuilder.BuildBoot(Iso9660RootReader.ReadFile(isoStream, BootFileName));
+		var bootFileName = DlDiscImageInspector.ReadBootFileName(isoStream);
+		return DlElfBuilder.BuildBoot(Iso9660RootReader.ReadFile(isoStream, bootFileName));
     }
 
     private static void ValidateProfile(Stream isoStream)
     {
-        var metadata = PlayStation2DiscReader.Read(isoStream);
-        // The existing DL level-table reader currently describes the retail layout.
-        if (metadata.Serial != "SCUS-97465" || metadata.Revision != "1.00")
-            throw new NotSupportedException("Executable export currently supports Deadlocked SCUS-97465 revision 1.00.");
+		DlDiscImageInspector.ReadBootFileName(isoStream);
     }
 
     public static byte[] ReadOverlayElf(Stream isoStream, int levelIndex)
